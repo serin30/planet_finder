@@ -1,0 +1,79 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>내 코드는 얼마나 작은 행성까지 찾을까?</title>
+<meta name="claude:search" content="An interactive Korean and English slide presentation about finding exoplanets with Python by the transit method, using K2-3 telescope data. Sliders fold the light curve and resize a planet, and a grid shows which fake planets the code found.">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2fb;--ink:#16204a;--sun:#c77700;--data:#2458c9;--soft:#dbe3f6;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101738;--ink:#edf0ff;--sun:#ffc35a;--data:#7fd4ff;--soft:#26305c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101738;--ink:#edf0ff;--sun:#ffc35a;--data:#7fd4ff;--soft:#26305c;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--ink);font:clamp(15px,1.7vw,22px)/1.6 "IBM Plex Sans KR",sans-serif;overflow:hidden}
+section{position:absolute;inset:0;padding:5vh 7vw 80px;overflow:auto;opacity:0;visibility:hidden;clip-path:circle(0 at 88% 12%);transition:clip-path .8s ease,opacity .5s,visibility .8s}
+section.on{opacity:1;visibility:visible;clip-path:circle(150% at 88% 12%)}
+h1,h2{font-family:"Gowun Batang",serif;line-height:1.25;margin:0 0 .6em}h1{font-size:2.6em}h2{font-size:1.8em}
+canvas{width:100%;height:38vh;display:block}input[type=range]{width:100%;accent-color:var(--sun)}
+button{font:inherit;color:var(--ink);background:var(--soft);border:0;border-radius:99px;padding:.3em 1em;cursor:pointer;margin:0 .3em .3em 0}button:focus-visible{outline:3px solid var(--sun)}
+nav{position:fixed;bottom:env(safe-area-inset-bottom,0);left:0;right:0;padding:12px 7vw;display:flex;gap:8px;align-items:center;z-index:2}nav i{flex:1;height:3px;background:var(--soft)}nav b{display:block;height:100%;background:var(--sun);transition:width .6s}
+table{border-collapse:separate;border-spacing:4px;width:100%;max-width:760px;text-align:center}td,th{padding:.35em}
+.cell{background:color-mix(in srgb,var(--sun) var(--v),var(--soft));border-radius:8px;animation:pop .5s both}@keyframes pop{from{transform:scale(0)}}
+pre{background:var(--soft);padding:1em;border-radius:12px;overflow:auto;font-size:.75em}.big{color:var(--sun);font-weight:600}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+
+<section><h1 data-en="How small a planet can my code find?">내 코드는 얼마나 작은 행성까지 찾을 수 있을까?</h1>
+<p data-en="Finding exoplanets with Python. Haserin, Python Programming">파이썬으로 외계행성 찾기 / 파이썬 프로그래밍 · 하세린</p><canvas id="orbit" aria-label="orbit animation"></canvas></section>
+
+<section><h2 data-en="A passing planet dims its star">행성이 지나가면 별이 어두워진다</h2><canvas id="transit"></canvas>
+<label data-en="Planet size">행성 크기<input id="size" type="range" min="3" max="30" value="10"></label>
+<p class="big" id="depth"></p><p data-en="depth = (planet radius ÷ star radius)². The dimming here is exaggerated to see it.">밝기 감소 = (행성 반지름 ÷ 별 반지름)². 그림은 보기 쉽게 과장했습니다.</p></section>
+
+<section><h2 data-en="Real data: the star K2-3">실제 데이터: 별 K2-3</h2><canvas id="raw"></canvas>
+<p><button data-p="0">b</button><button data-p="1">c</button><button data-p="2">d</button></p>
+<p data-en="About 80 days of brightness from NASA's K2 mission, already cleaned by others. Press a button to mark the dips my program found.">NASA K2 임무의 약 80일 밝기 기록입니다(이미 정리된 데이터). 버튼을 누르면 프로그램이 찾은 감소 지점이 표시됩니다.</p></section>
+
+<section><h2 data-en="Fold the data until the dips line up">접었을 때 감소가 겹치는 주기를 찾는다</h2><canvas id="fold"></canvas>
+<input id="period" type="range" min="9.7" max="10.4" step="0.001" value="9.8" aria-label="period"><p class="big" id="pval"></p>
+<pre>place = ((time % period) / period * bins).astype(int) % bins
+total = np.bincount(place, flux - 1, bins)   # sum per bin
+# the period with the strongest dip wins</pre></section>
+
+<section><h2 data-en="Three planets found">행성 3개를 찾았다</h2><table id="res"></table>
+<p data-en="Published periods and radius ratios: Kruse et al. 2019. Star size: Crossfield et al. 2015. Radii differ by about 7–11%, partly because my dip is a simple box.">비교값의 주기와 반지름 비: Kruse 외(2019), 별 크기: Crossfield 외(2015). 반지름은 약 7~11% 차이 납니다. 감소 모양을 단순한 상자로 가정한 것이 한 원인일 수 있습니다.</p></section>
+
+<section><h2 data-en="Experiment: hide fake planets">실험: 가짜 행성 숨기기</h2><table id="grid"></table><p class="big" id="info" data-en="Click a cell. Found = period within 1%.">칸을 눌러 보세요. 성공 기준: 주기 오차 1% 이내.</p></section>
+
+<section><h2 data-en="Limits of my test">내 실험의 한계</h2>
+<p data-en="Only 5 trials per cell, so one trial changes a cell by 20%.">칸마다 5번만 시험해서, 한 번의 차이가 20%를 바꿉니다.</p>
+<p data-en="Fake dips are box-shaped and added after cleaning, so real detection is probably harder.">가짜 신호는 상자 모양이고 데이터 정리 후에 넣었기 때문에, 실제 탐지는 더 어려울 것입니다.</p>
+<p data-en="One quiet star only. A noisier star would give a different result.">조용한 별 하나만 시험했습니다. 잡음이 큰 별은 결과가 다를 것입니다.</p>
+<p data-en="I used AI help to write the code.">코드 작성에 AI의 도움을 받았습니다.</p></section>
+
+<section><h2 data-en="Conclusion">결론</h2>
+<p class="big" data-en="On this star: 0.7 Earth radii was always found; 0.3 almost never.">이 별에서는 지구 반지름의 0.7배는 항상 찾았고, 0.3배는 거의 찾지 못했습니다.</p>
+<p data-en="Smaller planets were harder. Longer periods were generally harder too, with some exceptions.">작을수록 찾기 어려웠고, 주기가 길수록 대체로 어려웠습니다(예외 있음).</p>
+<p data-en="Next: repeat more times and compare a noisy star.">다음 목표: 반복 횟수를 늘리고, 잡음이 큰 별과 비교하기.</p></section>
+
+<nav><button id="prev" aria-label="previous">‹</button><button id="next" aria-label="next">›</button><i><b id="bar"></b></i><button id="lang">EN</button></nav>
+<script>
+const D=__DATA__,$=s=>document.querySelector(s),S=[...document.querySelectorAll('section')];let at=0,mark=-1,en=false;
+const col=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
+function go(i){at=Math.max(0,Math.min(S.length-1,i));S.forEach((s,k)=>s.classList.toggle('on',k==at));$('#bar').style.width=(at+1)/S.length*100+'%'}
+$('#prev').onclick=()=>go(at-1);$('#next').onclick=()=>go(at+1);
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;if(['ArrowRight','PageDown'].includes(e.key))go(at+1);if(['ArrowLeft','PageUp'].includes(e.key))go(at-1)});
+$('#lang').onclick=()=>{en=!en;$('#lang').textContent=en?'한국어':'EN';document.querySelectorAll('[data-en]').forEach(el=>{const n=el.firstChild;el.ko??=n.textContent;n.textContent=en?el.dataset.en:el.ko})};
+function ctx(id){const c=$(id),r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!=Math.round(w*r)){c.width=w*r;c.height=h*r}const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,w,h);return[x,w,h]}
+const dot=(x,a,b,r,c)=>{x.fillStyle=c;x.beginPath();x.arc(a,b,r,0,7);x.fill()};
+const Y=(v,h)=>h*.25-v/1800*h*.6;
+function draw(t){const sun=col('--sun'),data=col('--data'),ink=col('--ink'),bg=col('--bg');
+ if(at==0){const[x,w,h]=ctx('#orbit');dot(x,w/2,h/2,h*.18,sun);D.planets.forEach((p,i)=>{const rx=Math.min(w*.45,h*(.45+i*.35)),ry=h*(.2+i*.11),a=t/1000*6/p.period*2;x.strokeStyle=col('--soft');x.beginPath();x.ellipse(w/2,h/2,rx,ry,0,0,7);x.stroke();dot(x,w/2+rx*Math.cos(a),h/2+ry*Math.sin(a),p.radius*5,data)})}
+ if(at==1){const[x,w,h]=ctx('#transit'),R=h*.27,r=R*$('#size').value/100,q=(t/4000)%1,px=w/2+(q-.5)*R*5,dep=(r/R)**2;dot(x,w/2,R,R,sun);dot(x,px,R,r,bg);x.strokeStyle=data;x.lineWidth=3;x.beginPath();for(let i=0;i<=200;i++){const u=w/2+(i/200-.5)*R*5,o=Math.max(0,Math.min(1,(R+r-Math.abs(u-w/2))/(2*r))),X=i/200*w,y=h*.67+o*dep*h*3;i?x.lineTo(X,y):x.moveTo(X,y)}x.stroke();const o=Math.max(0,Math.min(1,(R+r-Math.abs(px-w/2))/(2*r)));dot(x,q*w,h*.67+o*dep*h*3,6,ink);$('#depth').textContent=(dep*100).toFixed(2)+'%'}
+ if(at==2){const[x,w,h]=ctx('#raw'),T=D.time.at(-1),n=Math.min(D.time.length,(t-start)*3);for(let i=0;i<n;i++){const p=D.planets[mark],tm=D.time[i]+1977.26244947,hit=p&&Math.abs(((tm-p.middle+p.period*1.5)%p.period)-p.period/2)<p.length;x.fillStyle=hit?sun:data;x.fillRect(D.time[i]/T*w,Y(D.ppm[i],h),hit?5:2,hit?5:2)}}
+ if(at==3){const[x,w,h]=ctx('#fold'),P=+$('#period').value,b=D.planets[0];x.fillStyle=data;D.time.forEach((v,i)=>x.fillRect(((v+1977.26244947)%P)/P*w,Y(D.ppm[i],h),2,2));$('#pval').textContent=P.toFixed(3)+(en?' days':'일')+(Math.abs(P-b.period)<.012?' ✓':'')}
+ requestAnimationFrame(draw)}
+let start=0;document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>mark=+b.dataset.p);
+const pub=[[10.0547,.0358],[24.6467,.0291],[44.5574,.0273]];
+$('#res').innerHTML='<tr><th></th><th>Period (days)<br>code / published</th><th>Radius (Earth = 1)<br>code / published</th></tr>'+D.planets.map((p,i)=>`<tr><th>${'bcd'[i]}</th><td>${p.period.toFixed(3)} / ${pub[i][0].toFixed(3)}</td><td>${p.radius.toFixed(2)} / ${(pub[i][1]*.561*109.1).toFixed(2)}</td></tr>`).join('');
+$('#grid').innerHTML='<tr><th>R⊕ \\ days</th>'+D.periods.map(p=>`<th>${p}</th>`).join('')+'</tr>'+D.radii.map((r,i)=>`<tr><th>${r}</th>`+D.grid[i].map((v,j)=>`<td><button class="cell" style="--v:${v*14}%;animation-delay:${(i+j)*.07}s;width:100%" data-r="${r}" data-d="${D.periods[j]}" data-v="${v}">${v}/5</button></td>`).join('')+'</tr>').join('');
+$('#grid').onclick=e=>{const d=e.target.dataset;if(d.v)$('#info').textContent=en?`Radius ${d.r}, about ${d.d} days: found ${d.v} of 5`:`반지름 ${d.r}배, 약 ${d.d}일 주기: 5번 중 ${d.v}번 찾음`};
+let last=0;new MutationObserver(()=>{if(at==2&&last!=2)start=performance.now();last=at}).observe(S[2],{attributes:true});
+go(0);requestAnimationFrame(draw);
+</script></body></html>
